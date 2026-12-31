@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kasir Warung Ibu Diana</title>
+<style>
+  :root { --kopi:#4a2c1d; --susu:#f7efe3; --karamel:#c47a2c; --putih:#fffdf9; --garis:#e6d7c3; --hijau:#2f7d4f; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--susu); color:var(--kopi); }
+  header { background:var(--kopi); color:var(--susu); padding:18px; text-align:center; }
+  header h1 { font-family:Georgia,serif; letter-spacing:2px; }
+  main { display:grid; grid-template-columns:1fr 370px; gap:18px; max-width:1150px; margin:auto; padding:18px; }
+  @media (max-width:820px) { main { grid-template-columns:1fr; } }
+  button { font:inherit; cursor:pointer; border:1px solid var(--garis); border-radius:8px; background:var(--putih); color:var(--kopi); padding:8px 12px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.aktif { background:var(--karamel); color:#fff; border-color:var(--karamel); }
+  .baris { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .menu { display:grid; grid-template-columns:repeat(auto-fill,minmax(155px,1fr)); gap:12px; margin-top:8px; align-items:stretch; }
+  .menu h2 { grid-column:1/-1; font-family:Georgia,serif; margin-top:12px; }
+  .item { display:flex; flex-direction:column; gap:6px; padding:10px; text-align:center; background:var(--putih); border:1px solid var(--garis); border-radius:14px; box-shadow:0 2px 6px #4a2c1d14; }
+  .bingkai { display:block; width:100%; height:auto; aspect-ratio:4/3; object-fit:cover; border-radius:10px; }
+  .harga { color:var(--karamel); font-weight:700; font-size:18px; }
+  .item select { font:inherit; font-size:14px; padding:6px; border:1px solid var(--garis); border-radius:8px; background:#fff; color:var(--kopi); }
+  .item button { margin-top:auto; background:var(--kopi); color:#fff; border:0; }
+  .kartu { background:var(--putih); border:1px solid var(--garis); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .pesanan { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px dashed var(--garis); }
+  .pesanan small { display:block; opacity:.7; }
+  .pesanan button { padding:2px 10px; }
+  .total { display:flex; justify-content:space-between; font-size:24px; font-weight:700; margin:14px 0; }
+  input[type=number] { width:100%; font:inherit; font-size:20px; padding:10px; margin:10px 0; border:1px solid var(--garis); border-radius:8px; }
+  #bayar { width:100%; background:var(--hijau); color:#fff; font-weight:700; padding:13px; margin-top:12px; border:0; }
+  #gambarQris { display:block; max-width:100%; margin:10px auto; }
+  .sembunyi { display:none !important; }
+  dialog { margin:auto; border:0; border-radius:12px; padding:20px; width:min(340px,92vw); color:#000; }
+  #isiStruk { font-family:"Courier New",monospace; font-size:13px; }
+  #isiStruk div { display:flex; justify-content:space-between; gap:8px; }
+  #isiStruk hr { border:0; border-top:1px dashed #000; margin:8px 0; }
+  @media print {
+    body > header, main { display:none; }
+    dialog { position:static; width:100%; }
+    dialog .baris { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>☕ WARUNG IBU DIANA</h1>
+  <p>Kopi hangat, hati senang</p>
+</header>
+
+<main>
+  <section>
+    <div class="baris" id="kategori"></div>
+    <div class="menu" id="menu"></div>
+  </section>
+
+  <aside>
+    <div class="kartu">
+      <h2>Pesanan</h2>
+      <div id="keranjang"></div>
+      <div class="total"><span>Total</span><span id="total">Rp0</span></div>
+
+      <div class="baris">
+        <button id="btnTunai" class="aktif">💵 Tunai</button>
+        <button id="btnQris">📱 QRIS</button>
+      </div>
+
+      <div id="panelTunai">
+        <input type="number" id="uang" min="0" placeholder="Uang diterima (Rp)">
+        <div class="baris" id="uangCepat"></div>
+        <p id="kembalian" style="margin-top:10px;font-weight:700"></p>
+      </div>
+
+      <div id="panelQris" class="sembunyi">
+        <img id="gambarQris" alt="QRIS Warung Ibu Diana" class="sembunyi">
+        <p style="margin:10px 0">Upload gambar QRIS resmi milik warung (cukup sekali):</p>
+        <input type="file" id="fileQris" accept="image/*">
+        <label style="display:block;margin-top:12px">
+          <input type="checkbox" id="sudahMasuk"> Dana sudah masuk (cek di aplikasi merchant)
+        </label>
+      </div>
+
+      <button id="bayar">Selesaikan Pembayaran</button>
+      <button id="kosongkan" style="width:100%;margin-top:8px">Kosongkan</button>
+    </div>
+
+    <div class="kartu">
+      <h3>Penjualan Hari Ini</h3>
+      <p id="rekap" style="margin-top:8px"></p>
+    </div>
+  </aside>
+</main>
+
+
+<dialog id="struk">
+  <div id="isiStruk"></div>
+  <div class="baris" style="margin-top:16px;justify-content:center">
+    <button onclick="window.print()">🖨️ Cetak</button>
+    <button id="selesai">Transaksi Baru</button>
+  </div>
+</dialog>
+
+<script>
+// ===== DAFTAR MENU: ubah nama, harga, atau varian di sini =====
+// Mau pakai foto asli? Taruh foto di folder yang sama, lalu tambahkan: foto:"namafile.jpg"
+const GOODDAY  = ["Cappuccino","Mocacinno","Vanilla Latte","Chococinno","Carrebian Nut"];
+const INDOMIE  = ["Goreng","Ayam Bawang","Soto","Kari Ayam"];
+const MENU = [
+  { nama:"Kopi Hitam",           harga:4000,  kat:"Minuman Panas",  gambar:["panas","#2b170d"] },
+  { nama:"Kopi Indocafe",        harga:4000,  kat:"Minuman Panas",  gambar:["panas","#8a5530"] },
+  { nama:"Good Day Panas",       harga:5000,  kat:"Minuman Panas",  gambar:["panas","#b47b4b"], varian:GOODDAY },
+  { nama:"Teh Manis Panas",      harga:4000,  kat:"Minuman Panas",  gambar:["panas","#c2641a"] },
+  { nama:"Air Mineral",          harga:2000,  kat:"Minuman Panas",  gambar:["botol"] },
+  { nama:"Good Day Dingin",      harga:6000,  kat:"Minuman Dingin", gambar:["dingin","#b47b4b"], varian:GOODDAY },
+  { nama:"Es Teh Manis",         harga:5000,  kat:"Minuman Dingin", gambar:["dingin","#c2641a"] },
+  { nama:"Es Batu",              harga:2000,  kat:"Minuman Dingin", gambar:["es"] },
+  { nama:"Air Mineral Dingin",   harga:2000,  kat:"Minuman Dingin", gambar:["botol"] },
+  { nama:"Indomie",              harga:10000, kat:"Makanan",        gambar:["mie"],   varian:INDOMIE },
+  { nama:"Indomie + 1 Telur",    harga:13000, kat:"Makanan",        gambar:["telur"], varian:INDOMIE },
+  { nama:"Nasi",                 harga:5000,  kat:"Makanan",        gambar:["nasi"] }
+];
+
+// ===== GAMBAR MENU: digambar sendiri, menyatu di file (tidak butuh internet) =====
+document.body.insertAdjacentHTML("beforeend", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="kayu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a37"/><stop offset="1" stop-color="#4f2f1b"/></linearGradient>
+  <radialGradient id="sorot" cx=".3" cy=".15" r=".9"><stop offset="0" stop-color="#ffe8c2" stop-opacity=".75"/><stop offset="1" stop-color="#ffe8c2" stop-opacity="0"/></radialGradient>
+  <radialGradient id="bayang"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  <linearGradient id="keramik"><stop offset="0" stop-color="#cfc8bd"/><stop offset=".3" stop-color="#fff"/><stop offset=".7" stop-color="#f1ece3"/><stop offset="1" stop-color="#a9a095"/></linearGradient>
+  <linearGradient id="merah"><stop offset="0" stop-color="#7d1f17"/><stop offset=".3" stop-color="#e0503c"/><stop offset=".65" stop-color="#bd3526"/><stop offset="1" stop-color="#651710"/></linearGradient>
+  <linearGradient id="kaca"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".18" stop-color="#fff" stop-opacity=".1"/><stop offset=".8" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+  <linearGradient id="gelap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient>
+  <linearGradient id="es" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#cfeaf7" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></linearGradient>
+  <radialGradient id="kuning" cx=".35" cy=".3"><stop offset="0" stop-color="#ffd45a"/><stop offset=".6" stop-color="#f59b12"/><stop offset="1" stop-color="#d9730a"/></radialGradient>
+  <filter id="lembut" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5"/></filter>
+</defs></svg>`);
+
+// angka acak yang selalu sama, supaya gambar tidak berubah-ubah
+const acak = i => { const x = Math.sin(i * 127.1) * 43758.5453; return x - Math.floor(x); };
+const ulang = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("");
+const bayangan = (x, y, rx) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${rx / 6}" fill="url(#bayang)"/>`;
+const meja = `<rect width="200" height="150" fill="url(#kayu)"/>` +
+  ulang(16, i => `<path d="M0 ${i * 10 + acak(i) * 6}q50 ${acak(i + 20) * 8 - 4} 100 0t100 ${acak(i + 40) * 6 - 3}" stroke="#2e190c" stroke-width="${.4 + acak(i + 5)}" fill="none" opacity=".35"/>`) +
+  `<rect width="200" height="150" fill="url(#sorot)"/>`;
+const uap = `<g stroke="#fff" fill="none" stroke-linecap="round" filter="url(#lembut)" opacity=".7">
+  <path d="M82 42q-14-10-2-20t0-18" stroke-width="5"/><path d="M101 40q12-11 0-21t3-17" stroke-width="6"/><path d="M119 43q-9-10 1-18t-2-15" stroke-width="4"/></g>`;
+const kotakEs = (x, y, r, s = 26) => `<g transform="rotate(${r} ${x + s / 2} ${y + s / 2})">
+  <rect x="${x}" y="${y}" width="${s}" height="${s}" rx="6" fill="url(#es)" stroke="#fff" stroke-width="1.2"/>
+  <path d="M${x + 5} ${y + s - 7}V${y + 6}H${x + s - 8}" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>`;
+const embun = (x, y, w, h, n) => ulang(n, i => `<ellipse cx="${x + acak(i + 3) * w}" cy="${y + acak(i + 50) * h}" rx="${.7 + acak(i) * 1.2}" ry="${1 + acak(i + 9) * 1.8}" fill="#fff" opacity=".7"/>`);
+
+const mangkuk = isi => `${bayangan(100, 132, 82)}<ellipse cx="100" cy="78" rx="72" ry="25" fill="#f3ede2"/>
+  <ellipse cx="100" cy="80" rx="65" ry="21" fill="#b9ad9c"/>${isi}
+  <path d="M28 78C30 100 70 104 100 104S170 100 172 78Q166 132 100 134T28 78Z" fill="url(#merah)"/>
+  <path d="M28 78C30 100 70 104 100 104S170 100 172 78" fill="none" stroke="#fff" stroke-width="2.5" opacity=".85"/>
+  <path d="M42 100Q55 122 82 127" stroke="#fff" stroke-width="4" fill="none" opacity=".35" stroke-linecap="round"/>`;
+const mie = ulang(75, i => {
+  const x = 52 + acak(i) * 80, y = 62 + acak(i + 100) * 30;
+  return `<path d="M${x} ${y}q${6 + acak(i + 7) * 8} ${-12 + acak(i + 3) * 8} ${14} 0t${14} ${acak(i + 11) * 6 - 3}" stroke="${["#f9d466", "#eab23c", "#ffe390", "#d99a26"][i % 4]}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+}) + ulang(16, i => `<circle cx="${50 + acak(i + 200) * 100}" cy="${66 + acak(i + 300) * 26}" r="${1.5 + acak(i) * 1.8}" fill="${i % 4 ? "#4f8f2f" : "#c73422"}"/>`);
+const sumpit = `<path d="M118 76L188 14M132 80L196 30" stroke="#3d2113" stroke-width="5" stroke-linecap="round"/><path d="M118 75L188 13M132 79L196 29" stroke="#b07c4e" stroke-width="2" stroke-linecap="round"/>`;
+
+const GAMBAR = {
+  panas: w => `${bayangan(104, 134, 86)}<ellipse cx="100" cy="122" rx="74" ry="17" fill="url(#keramik)"/><ellipse cx="100" cy="120" rx="50" ry="10" fill="#000" opacity=".14"/>
+    <path d="M144 68q34-2 26 24t-38 22" stroke="url(#keramik)" stroke-width="11" fill="none" stroke-linecap="round"/>
+    <path d="M48 58H152Q150 124 100 125T48 58Z" fill="url(#keramik)"/>
+    <ellipse cx="100" cy="58" rx="52" ry="13" fill="#fff"/><ellipse cx="100" cy="59" rx="46" ry="10" fill="${w}"/><ellipse cx="100" cy="59" rx="46" ry="10" fill="url(#gelap)"/>
+    <ellipse cx="82" cy="56" rx="14" ry="2.5" fill="#fff" opacity=".35"/>${ulang(7, i => `<circle cx="${108 + acak(i) * 26}" cy="${56 + acak(i + 8) * 8}" r="${.6 + acak(i + 2)}" fill="#f0d0a8" opacity=".8"/>`)}
+    <path d="M60 74Q64 102 80 114" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>${uap}`,
+  dingin: w => `${bayangan(104, 138, 66)}<path d="M108 80L142 4" stroke="#c92f28" stroke-width="7" stroke-linecap="round"/><path d="M106 79L140 3" stroke="#ff8b80" stroke-width="2"/>
+    <path d="M54 26H146L133 130Q100 141 67 130Z" fill="#eaf6fb" opacity=".22"/>
+    <path d="M58 46H142L132 128Q100 138 68 128Z" fill="${w}" opacity=".93"/><path d="M58 46H142L132 128Q100 138 68 128Z" fill="url(#gelap)"/>
+    ${kotakEs(66, 40, -14)}${kotakEs(96, 36, 12, 30)}${kotakEs(104, 68, -8)}${kotakEs(74, 72, 22)}${kotakEs(90, 100, -20, 22)}
+    <ellipse cx="100" cy="46" rx="42" ry="7" fill="#fff" opacity=".25"/><path d="M54 26H146L133 130Q100 141 67 130Z" fill="url(#kaca)" stroke="#eefaff" stroke-width="2"/>
+    <ellipse cx="100" cy="26" rx="46" ry="8" fill="none" stroke="#fff" stroke-width="2.5"/>${embun(64, 58, 72, 66, 38)}`,
+  botol: () => `${bayangan(104, 140, 52)}<rect x="87" y="6" width="26" height="15" rx="3" fill="#1668b0"/>${ulang(7, i => `<path d="M${90 + i * 3.5} 8v11" stroke="#fff" opacity=".4"/>`)}
+    <path d="M89 21h22v11q22 9 22 26v72q0 10-10 10H77q-10 0-10-10V58q0-17 22-26Z" fill="#bfe4f5" opacity=".55" stroke="#e8f8ff" stroke-width="2"/>
+    <rect x="67" y="70" width="66" height="34" fill="#1668b0"/><path d="M67 96q33-12 66 0v8H67Z" fill="#5fb6e8"/><path d="M100 75q13 15 0 22q-13-7 0-22Z" fill="#fff"/>
+    ${ulang(3, i => `<path d="M69 ${112 + i * 9}q31 6 62 0" stroke="#fff" fill="none" opacity=".6"/>`)}
+    <path d="M67 58q0-17 22-26h22q22 9 22 26v72q0 10-10 10H77q-10 0-10-10Z" fill="url(#kaca)"/>${embun(72, 46, 56, 88, 26)}`,
+  es: () => `${bayangan(100, 134, 90)}<ellipse cx="100" cy="122" rx="84" ry="18" fill="url(#keramik)"/><ellipse cx="100" cy="120" rx="68" ry="12" fill="#bcdcea"/>
+    ${[[42,86,-15],[76,94,10],[112,88,-8],[132,96,20],[60,60,18],[96,64,-14],[82,34,8]].map(([x, y, r]) => kotakEs(x, y, r, 32)).join("")}${embun(45, 45, 115, 75, 18)}`,
+  mie: () => mangkuk(mie) + sumpit + uap,
+  telur: () => mangkuk(mie + `<path d="M76 74q4-17 26-14t30 3q10 13-8 19t-34 5q-20-2-14-13Z" fill="#fffdf6" stroke="#d9a85a" stroke-width="1.5"/>
+    <ellipse cx="103" cy="72" rx="13" ry="10" fill="url(#kuning)"/><ellipse cx="99" cy="68" rx="4" ry="2.5" fill="#fff" opacity=".75"/>`) + sumpit + uap,
+  nasi: () => mangkuk(`<path d="M38 82Q46 30 100 30T162 82Q100 104 38 82Z" fill="#f6f2e8"/>` + ulang(230, i => {
+    const a = acak(i) * Math.PI, r = Math.sqrt(acak(i + 500));
+    const x = 100 + Math.cos(a) * r * 57, y = 83 - Math.sin(a) * r * 49;
+    return `<ellipse cx="${x}" cy="${y}" rx="4" ry="1.9" transform="rotate(${acak(i + 900) * 180} ${x} ${y})" fill="#fffefa" stroke="#d8cfbc" stroke-width=".5"/>`;
+  })) + uap
+};
+const gambar = m => m.foto ? `<img class="bingkai" src="${m.foto}" alt="${m.nama}">`
+  : `<svg class="bingkai" viewBox="0 0 200 150" role="img" aria-label="${m.nama}">${meja}${GAMBAR[m.gambar[0]](m.gambar[1])}</svg>`;
+
+const $ = id => document.getElementById(id);
+const rp = n => "Rp" + n.toLocaleString("id-ID");
+const simpan = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+const muat = (k, awal) => { try { return JSON.parse(localStorage.getItem(k)) ?? awal; } catch { return awal; } };
+
+let keranjang = {};            // { nama pesanan: { harga, jumlah } }
+let metode = "Tunai";
+let kategoriAktif = "Semua";
+let riwayat = muat("riwayat", []);
+
+const hitungTotal = () =>
+  Object.values(keranjang).reduce((t, p) => t + p.harga * p.jumlah, 0);
+
+function tampilMenu() {
+  $("kategori").innerHTML = ["Semua", ...new Set(MENU.map(m => m.kat))]
+    .map(k => `<button class="${k === kategoriAktif ? "aktif" : ""}" data-kat="${k}">${k}</button>`).join("");
+  $("menu").innerHTML = [...new Set(MENU.map(m => m.kat))]
+    .filter(k => kategoriAktif === "Semua" || k === kategoriAktif)
+    .map(k => `<h2>${k}</h2>` + MENU.map((m, i) => m.kat !== k ? "" :
+      `<article class="item">${gambar(m)}<b>${m.nama}</b><span class="harga">${rp(m.harga)}</span>
+       ${m.varian ? `<select id="varian${i}" aria-label="Varian ${m.nama}">${m.varian.map(v => `<option>${v}</option>`).join("")}</select>` : ""}
+       <button data-pilih="${i}">+ Tambah</button></article>`).join("")
+    ).join("");
+}
+
+function tampilKeranjang() {
+  const isi = Object.entries(keranjang).map(([n, p]) => `
+    <div class="pesanan">
+      <div>${n}<small>${p.jumlah} × ${rp(p.harga)} = ${rp(p.jumlah * p.harga)}</small></div>
+      <div class="baris">
+        <button data-kurang="${n}">−</button><b>${p.jumlah}</b><button data-tambah="${n}">+</button>
+      </div>
+    </div>`).join("");
+  $("keranjang").innerHTML = isi || '<p style="padding:14px 0;opacity:.6">Belum ada pesanan</p>';
+  $("total").textContent = rp(hitungTotal());
+  $("uangCepat").innerHTML =
+    `<button data-uang="pas">Uang pas</button>` +
+    [10000, 20000, 50000, 100000].map(n => `<button data-uang="${n}">${rp(n)}</button>`).join("");
+  $("sudahMasuk").checked = false;   // total berubah, konfirmasi ulang
+  cekBayar();
+}
+
+function cekBayar() {
+  const total = hitungTotal(), uang = Number($("uang").value);
+  $("kembalian").textContent = !total || !$("uang").value ? "" :
+    uang >= total ? "Kembalian: " + rp(uang - total) : "Uang kurang: " + rp(total - uang);
+  const siap = metode === "Tunai" ? uang >= total : $("sudahMasuk").checked;
+  $("bayar").disabled = !(total > 0 && siap);
+}
+
+function pilihMetode(m) {
+  metode = m;
+  $("btnTunai").classList.toggle("aktif", m === "Tunai");
+  $("btnQris").classList.toggle("aktif", m === "QRIS");
+  $("panelTunai").classList.toggle("sembunyi", m !== "Tunai");
+  $("panelQris").classList.toggle("sembunyi", m !== "QRIS");
+  cekBayar();
+}
+
+function tampilQris() {
+  const data = muat("qris", null);
+  if (data) { $("gambarQris").src = data; $("gambarQris").classList.remove("sembunyi"); }
+}
+
+function tampilRekap() {
+  const hari = new Date().toDateString();
+  const list = riwayat.filter(t => new Date(t.waktu).toDateString() === hari);
+  const jumlah = m => list.filter(t => !m || t.metode === m).reduce((a, t) => a + t.total, 0);
+  $("rekap").innerHTML = `${list.length} transaksi<br>Tunai: ${rp(jumlah("Tunai"))}<br>QRIS: ${rp(jumlah("QRIS"))}<br><b>Total: ${rp(jumlah())}</b>`;
+}
+
+function bayar() {
+  const total = hitungTotal();
+  const uang = metode === "Tunai" ? Number($("uang").value) : total;
+  const waktu = new Date();
+  riwayat.push({ waktu: waktu.toISOString(), total, metode });
+  simpan("riwayat", riwayat);
+
+  const baris = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
+  $("isiStruk").innerHTML =
+    `<h3 style="text-align:center">WARUNG IBU DIANA</h3>
+     <p style="text-align:center">${waktu.toLocaleString("id-ID")}</p><hr>` +
+    Object.entries(keranjang).map(([n, p]) =>
+      baris(`${n} x${p.jumlah}`, rp(p.jumlah * p.harga))).join("") +
+    "<hr>" + baris("<b>TOTAL</b>", `<b>${rp(total)}</b>`) +
+    baris("Metode", metode) + baris("Dibayar", rp(uang)) + baris("Kembali", rp(uang - total)) +
+    '<hr><p style="text-align:center">Terima kasih 🙏</p>';
+  $("struk").showModal();
+  tampilRekap();
+}
+
+function reset() {
+  keranjang = {};
+  $("uang").value = "";
+  pilihMetode("Tunai");
+  tampilKeranjang();
+}
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("button");
+  if (!el) return;
+  const { pilih, tambah, kurang, kat, uang } = el.dataset;
+  if (pilih !== undefined) {
+    const m = MENU[pilih], v = $("varian" + pilih);
+    const n = v ? `${m.nama} (${v.value})` : m.nama;
+    keranjang[n] ??= { harga: m.harga, jumlah: 0 };
+    keranjang[n].jumlah++;
+    tampilKeranjang();
+  }
+  if (tambah !== undefined) { keranjang[tambah].jumlah++; tampilKeranjang(); }
+  if (kurang !== undefined) { if (--keranjang[kurang].jumlah <= 0) delete keranjang[kurang]; tampilKeranjang(); }
+  if (kat) { kategoriAktif = kat; tampilMenu(); }
+  if (uang) { $("uang").value = uang === "pas" ? hitungTotal() : uang; cekBayar(); }
+});
+
+$("btnTunai").onclick = () => pilihMetode("Tunai");
+$("btnQris").onclick = () => pilihMetode("QRIS");
+$("uang").oninput = cekBayar;
+$("sudahMasuk").onchange = cekBayar;
+$("bayar").onclick = bayar;
+$("kosongkan").onclick = reset;
+$("selesai").onclick = () => $("struk").close();
+$("struk").onclose = reset;   // juga berlaku kalau ditutup pakai tombol Esc
+
+$("fileQris").onchange = e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const pembaca = new FileReader();
+  pembaca.onload = () => {
+    $("gambarQris").src = pembaca.result;
+    $("gambarQris").classList.remove("sembunyi");
+    if (!simpan("qris", pembaca.result)) alert("Gambar tampil, tapi tidak bisa disimpan. Coba file yang lebih kecil.");
+  };
+  pembaca.readAsDataURL(file);
+};
+
+tampilMenu();
+tampilKeranjang();
+tampilQris();
+tampilRekap();
+</script>
+</body>
+</html>
